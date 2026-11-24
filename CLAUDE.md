@@ -129,6 +129,13 @@
   - Excel 匯出多一張 `Call Settings` sheet。
   - 還原點 tag：`before-call-settings-2026-10-27`。
 
+- **2026-11-24：介面預設語言改為英文，並支援 `?lang=en|zh|ja`**（客戶反應所有表單預設中文）。原本 `uiLang`
+  寫死 `'zh'` 且不讀網址參數；現在 `getInitialLang()` 跟 AVA basic settings／AVA UI settings 同一個約定
+  （沒帶或帶了不認得的值 → `en`）。使用者切換語言時 `syncLangToPage()` 用 `history.replaceState` 把
+  `?lang` 寫回網址（不 reload）並同步 `<html lang>`；載入時不動網址。**連帶影響**：歡迎詞的「預設範本」
+  本來就跟著介面語言（`welcomeIsDefault`），所以沒帶 `?lang` 的新表單預填的歡迎詞範本會變成英文版；
+  已存進 DB 的歡迎詞不受影響。要給中文飯店的連結請自行加 `&lang=zh`（dashboard 產生的連結目前沒有帶）。
+
 - **2026-11-11：分頁改名「通用設定」、移到側邊欄最前面，新增「全部通話記錄收件人」卡片**。
   - 分頁代碼仍是 `welcome`，顯示名稱改為「通用設定／General Settings／共通設定」（`nav_welcome`、
     `callans_title`；上一條的「接聽設定」名稱作廢）。`NAV_ITEMS` 把 `welcome` 排第一，預設落地分頁與

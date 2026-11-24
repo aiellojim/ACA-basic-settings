@@ -258,7 +258,23 @@ function defaultWelcome(orgName, lang){
   return templates[lang] || templates.zh;
 }
 
-let uiLang = 'zh';
+// 2026-11-24：介面預設語言改為英文（客戶反應預設中文不合用），網址帶 ?lang=en|zh|ja 時以網址為準——
+// 跟 AVA basic settings／AVA UI settings 的 getInitialLang() 同一個約定。切換語言時用 replaceState
+// 把 ?lang 寫回網址（不 reload），所以重新整理或複製網址都會保留目前語言。
+function getInitialLang(){
+  const v = new URLSearchParams(location.search).get('lang');
+  return ['en','zh','ja'].includes(v) ? v : 'en';
+}
+let uiLang = getInitialLang();
+const HTML_LANG = { en:'en', zh:'zh-Hant', ja:'ja' };
+function syncLangToPage(){
+  document.documentElement.lang = HTML_LANG[uiLang] || 'en';
+  try{
+    const u = new URL(location.href);
+    u.searchParams.set('lang', uiLang);
+    history.replaceState(null, '', u.toString());
+  }catch(e){}
+}
 function defaultState(){
   return {
     departments: DEFAULT_DEPARTMENTS.map(name => ({ _id:uid(), name, ext:'', emails:'' })),
@@ -1135,7 +1151,8 @@ async function loadFromSupabase(){
 window.addEventListener('DOMContentLoaded', ()=>{
   document.getElementById('menuToggle').onclick = ()=> document.getElementById('avaSidebar').classList.toggle('open');
   document.getElementById('uiLangSelect').value = uiLang;
-  document.getElementById('uiLangSelect').onchange = e=>{ uiLang = e.target.value; applyUiLanguage(); };
+  document.documentElement.lang = HTML_LANG[uiLang] || 'en'; // 載入時不改網址，只有使用者切換語言才寫回 ?lang
+  document.getElementById('uiLangSelect').onchange = e=>{ uiLang = e.target.value; syncLangToPage(); applyUiLanguage(); };
   document.getElementById('welcomeTextarea').oninput = e=>{ state.welcome = e.target.value; welcomeIsDefault = false; scheduleAutosave(); };
   document.querySelectorAll('input[name=intSpk]').forEach(r=>{ r.onchange = ()=>{ if(r.checked){ state.callSettings.speakerphone = r.value; scheduleAutosave(); } }; });
   document.getElementById('intSpkNote').oninput = e=>{ state.callSettings.speakerphoneNote = e.target.value; scheduleAutosave(); };
