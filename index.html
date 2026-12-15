@@ -77,6 +77,15 @@
   .lockbar-label{font-size:12px;color:#9a3412;white-space:nowrap;}
   .lockbar-pin{border:1px solid #fed7aa;background:#fff;color:var(--ava-text);padding:0 10px;height:var(--ctrl-h-sm);border-radius:8px;font-size:var(--fs);font-family:inherit;box-sizing:border-box;width:130px;}
   .lockbar-err{font-size:12px;color:#dc2626;}
+  /* MHR F&B 專屬分頁（2026-12-15）：checklist 勾選表、建議情境唯讀表、Max guests 表 */
+  table.rep.chk th{white-space:normal;vertical-align:bottom;line-height:1.4;}
+  table.rep.chk th.c, table.rep.chk td.c{text-align:center;}
+  table.rep.chk td.na{color:var(--ava-text-light);}
+  table.rep.chk input[type=checkbox]{width:18px;min-width:0;height:18px;padding:0;accent-color:var(--ava-primary);cursor:pointer;vertical-align:middle;}
+  table.rep.static td{padding:10px 8px;}
+  table.rep.static td.ord{width:64px;color:var(--ava-text-light);}
+  table.rep.maxg td.val{width:200px;}
+  .agent-quote{margin:0 0 12px;padding:10px 14px;border-left:3px solid var(--ava-accent);background:#f8fafc;border-radius:0 8px 8px 0;line-height:1.6;color:var(--ava-text);}
   .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:999;}
   .modal-box{background:#fff;border-radius:14px;padding:24px;}
   @media(max-width:860px){
@@ -114,6 +123,17 @@
   <nav class="ava-sidebar" id="avaSidebar"></nav>
   <main class="ava-content" id="avaContent">
 
+      <!-- MHR F&B 規格（projects.aca_variant = mhr_fb）專屬分頁：Checklist 在最前面（2026-12-15），Max guests 在最後面。
+           資料存 aca_variant_values（一格一列，見 supabase/migrations/20261215_aca_variant.sql）。 -->
+      <div id="panel-checklist" class="panel">
+        <h1 id="tChkTitle">Checklist by outlet</h1>
+        <p class="panel-sub" id="tChkDesc"></p>
+        <div class="card">
+          <div id="tbl-checklist"></div>
+          <div class="note" id="tChkKmsNote" style="margin:14px 0 0;"></div>
+        </div>
+      </div>
+
       <div id="panel-departments" class="panel">
         <h1 id="tDeptTitle">Transfer Departments</h1>
         <p class="panel-sub" id="tDeptDesc">Define each department's extension and call-log notification email for this organization. Filled-in departments appear as a dropdown in the corresponding field on the Transfer Scenarios tab.</p>
@@ -134,6 +154,12 @@
       <div id="panel-scenarios" class="panel">
         <h1 id="tScenTitle">Transfer Scenarios</h1>
         <p class="panel-sub" id="tScenDesc">21 preset scenarios are pre-filled below — you can edit, delete, or add your own.</p>
+        <!-- 建議情境（唯讀）：只有 aca_variant = mhr_fb 才顯示，見 renderSuggested() -->
+        <div class="card" id="cardSuggested" style="display:none;">
+          <h3 id="tSuggCardTitle">Our suggested scenarios</h3>
+          <p id="tSuggNote" style="margin:0 0 10px;line-height:1.6;"></p>
+          <div id="tbl-suggested"></div>
+        </div>
         <div class="card">
           <h3 id="tScenCardTitle">Scenarios</h3>
           <div id="tbl-scenarios"></div>
@@ -193,6 +219,17 @@
         <p class="panel-sub" id="tFaqDesc">Documents and links related to this organization's knowledge base FAQ.</p>
         <div id="faqLockBar"></div>
         <div class="card"><div id="tbl-faq"></div></div>
+      </div>
+
+      <div id="panel-maxguests" class="panel">
+        <h1 id="tMaxTitle">Max Guests per Table</h1>
+        <p class="panel-sub" id="tMaxDesc"></p>
+        <div class="card">
+          <p id="tMaxAgentIntro" style="margin:0 0 8px;line-height:1.6;"></p>
+          <blockquote class="agent-quote" id="tMaxAgentQuote"></blockquote>
+          <p id="tMaxAgentAfter" style="margin:0 0 14px;line-height:1.6;"></p>
+          <div id="tbl-maxguests"></div>
+        </div>
       </div>
 
   </main>
@@ -293,6 +330,9 @@ function defaultState(){
     callSettings: { speakerphone:'', speakerphoneNote:'', busyHandling:'', busyPbxConfirmed:false },
     // 2026-11-11：全部通話記錄收件人，一列一個信箱，存 aca_welcome_messages.call_log_emails (text[])。
     callLogEmails: [],
+    // 2026-12-15：規格專屬欄位（MHR F&B 的 checklist 勾選、各 outlet 的 Max guests），存 aca_variant_values，
+    // 一格一列：chk:<outlet>:<item> = '1'（空字串 = 未勾）、max:<outlet> = 數字字串。資料庫真實現況，沒有友善預設值。
+    variantValues: {},
     unlocked: { faq:false },
   };
 }
@@ -328,6 +368,37 @@ let ACA_PLAN = 'Original';
 // 只有 internal / both 才顯示「內線接聽設備」卡片；比對的是代碼，不是顯示文字。
 let ACA_CALL_SCOPE = '';
 function showInternalCall(){ return ACA_CALL_SCOPE==='internal' || ACA_CALL_SCOPE==='both'; }
+// 表單規格變體（2026-12-15）：projects.aca_variant（hotel-dashboard「ACA 設定 → 表單規格」維護，這裡唯讀），
+// 空字串 = 標準規格。目前只有 mhr_fb（MHR F&B Booking Agent）：多 Checklist（最前）、轉接情境的建議情境唯讀表、
+// Max guests per table（最後）三塊。新增規格：dashboard ACA_VARIANTS 加一筆 + 這裡加代碼判斷。
+let ACA_VARIANT = '';
+function isMhrFb(){ return ACA_VARIANT==='mhr_fb'; }
+const MHR_OUTLETS = [
+  { id:'buffet',     name:'The Buffet' },
+  { id:'earthember', name:'Earthember' },
+  { id:'sansara',    name:'SanSara' },
+  { id:'huating',    name:'Hua Ting' },
+  { id:'tiencourt',  name:'Tien Court' },
+];
+// onlyOutlets：只有列出的 outlet 有這一項，其他 outlet 顯示 n/a（KMS 內容只有 The Buffet 有）。
+const MHR_CHECKS = [
+  { id:'scenarios' },
+  { id:'extension' },
+  { id:'maxguests' },
+  { id:'screenshot' },
+  { id:'kms', onlyOutlets:['buffet'] },
+];
+// 建議情境是要照字面輸入的內容，所以不分語言（只有標題／欄名／說明是三語）。
+const MHR_SUGGESTED_SCENARIOS = [
+  'Dietary Inquiry',
+  'Booking more than 1 table',
+  'Guest asks for a person, or is upset',
+  'Party above the online limit',
+  'Private room, event or custom quote',
+  'Complaint or deposit dispute',
+];
+function vv(s, k){ return String(((s && s.variantValues) || {})[k] || ''); }
+let userPickedPanel = false; // 使用者自己點過側邊欄之後，載入完成就不再自動跳到規格的第一個分頁
 function planVisibleTabIds(){ return ACA_PLAN_TABS[ACA_PLAN] || ACA_PLAN_TABS.Original; }
 // Read-only-mirror-vs-editable ownership (Jim, 2026-08-27): AVA basic settings is the primary
 // editor for web_portal_users whenever ITS OWN "基礎設定" link would also show a KMS panel for
@@ -442,7 +513,33 @@ const UI_STRINGS = {
   confirm_cancel:{ en:'Cancel', zh:'取消', ja:'キャンセル' },
   confirm_ok:{ en:'Confirm', zh:'確定', ja:'確認' },
   delete_row_confirm:{ en:'Delete this row?', zh:'確定要刪除這一列嗎？', ja:'この行を削除しますか？' },
+  // ---- MHR F&B 規格（2026-12-15）----
+  nav_checklist:{ en:'Checklist', zh:'完成清單', ja:'チェックリスト' },
+  nav_maxguests:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
+  chk_title:{ en:'Checklist by outlet', zh:'各餐廳完成清單', ja:'店舗別チェックリスト' },
+  chk_desc:{ en:'Tick each item once your outlet has completed it. Your ticks are saved automatically.', zh:'各餐廳完成項目後請勾選，勾選狀態會自動儲存。', ja:'各店舗で完了した項目にチェックを入れてください。チェックは自動で保存されます。' },
+  chk_col_outlet:{ en:'Outlet', zh:'餐廳', ja:'店舗' },
+  chk_col_scenarios:{ en:'Scenarios submitted', zh:'已提交轉接情境', ja:'シナリオ提出済み' },
+  chk_col_extension:{ en:'Extension entered', zh:'已填寫分機', ja:'内線入力済み' },
+  chk_col_maxguests:{ en:'Max guests per table sent (matches TableCheck)', zh:'已提供每桌人數上限（與 TableCheck 一致）', ja:'1卓の最大人数を送付済み（TableCheckと一致）' },
+  chk_col_screenshot:{ en:'Screenshot sent', zh:'已寄送截圖', ja:'スクリーンショット送付済み' },
+  chk_col_kms:{ en:'KMS content published (Go Live)', zh:'KMS 內容已發佈（Go Live）', ja:'KMSコンテンツ公開済み（Go Live）' },
+  chk_na:{ en:'n/a', zh:'不適用', ja:'対象外' },
+  chk_kms_note:{ en:'The Buffet: any change to the KMS content only takes effect after you click Publish (Go Live). Please check that it has been published.', zh:'The Buffet：KMS 內容的任何異動，都要按下 Publish (Go Live) 後才會生效，請確認已發佈。', ja:'The Buffet：KMSコンテンツの変更は、Publish (Go Live) をクリックして初めて反映されます。公開済みかご確認ください。' },
+  sugg_title:{ en:'Our suggested scenarios', zh:'建議的轉接情境', ja:'推奨シナリオ' },
+  sugg_note:{ en:'Enter these scenarios in the Scenario column below, one per row, in this order. On each row keep Handling as Transfer to human, select your outlet in Department, and make sure its live-staff Extension and a Transfer Record Email are filled in. If there is any other situation where the agent should pass the call to your staff, add it as an extra row below the six.', zh:'請依序將以下情境輸入下方「場景」欄，一列一個。每列的處理方式維持「轉接人工」，部門選擇您的餐廳，並確認已填寫該餐廳的現場人員分機與轉接通話記錄 Email。若還有其他希望 AI 客服轉給同仁處理的情況，請在這六列下方自行新增。', ja:'下の「シナリオ」欄に、以下のシナリオを順番に1行ずつ入力してください。各行の処理方法は「担当者に転送」のままにし、部署で自分の店舗を選択して、現場スタッフの内線と転送通話記録メールを入力してください。ほかにスタッフへ転送したい場面がある場合は、この6行の下に行を追加してください。' },
+  sugg_col_order:{ en:'Order', zh:'順序', ja:'順番' },
+  sugg_col_scenario:{ en:'Scenario to type', zh:'請輸入的情境', ja:'入力するシナリオ' },
+  max_title:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
+  max_desc:{ en:'Please send us the maximum number of guests one table can take at your outlet. It must match what TableCheck shows. We will configure it for you.', zh:'請提供貴餐廳每桌最多可容納的人數，需與 TableCheck 顯示的數字一致，我們會為您設定。', ja:'各店舗で1卓に着席できる最大人数をお知らせください。TableCheckの表示と一致している必要があります。設定はこちらで行います。' },
+  max_agent_intro:{ en:'If a guest asks for more than that, the agent will say:', zh:'若客人要求的人數超過上限，AI 客服會這樣回覆：', ja:'お客様が上限を超える人数を希望された場合、AIエージェントは次のように案内します：' },
+  max_agent_after:{ en:'Then the call goes to your staff. If your limit changes later, just tell us and we will update the agent.', zh:'之後通話會轉接給貴餐廳的同仁。若上限日後有變動，請告知我們，我們會更新 AI 客服設定。', ja:'その後、通話は店舗スタッフに転送されます。上限が変更になった場合はお知らせください。AIエージェントの設定を更新します。' },
+  max_col_outlet:{ en:'Outlet', zh:'餐廳', ja:'店舗' },
+  max_col_value:{ en:'Max guests per table', zh:'每桌人數上限', ja:'1卓の最大人数' },
+  max_ph:{ en:'e.g. 8', zh:'例：8', ja:'例：8' },
 };
+// 客人聽到的實際台詞，維持英文原文，不翻譯（三種介面語言都顯示同一句）。
+const MHR_AGENT_QUOTE = '\u201CThe maximum amount of pax is x that each table can be catered and require special arrangement, we will pass to the human agent for assistance.\u201D';
 function t(key){ const e = UI_STRINGS[key]; return e ? (e[uiLang]||e.en) : key; }
 
 /* ---------------- Generic confirm modal (replaces native confirm(), for row deletion) ---------------- */
@@ -775,6 +872,53 @@ function renderFaq(){
   });
 }
 
+/* ---------------- MHR F&B 規格專屬分頁（aca_variant = mhr_fb，2026-12-15） ---------------- */
+// 建議情境（轉接情境分頁頂端，唯讀）
+function renderSuggested(){
+  const card = document.getElementById('cardSuggested');
+  if(!isMhrFb()){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  document.getElementById('tSuggCardTitle').textContent = t('sugg_title');
+  document.getElementById('tSuggNote').textContent = t('sugg_note');
+  const rows = MHR_SUGGESTED_SCENARIOS.map((name,i)=>`<tr><td class="ord">${i+1}</td><td>${escapeHtml(name)}</td></tr>`).join('');
+  document.getElementById('tbl-suggested').innerHTML =
+    `<table class="rep static"><thead><tr><th>${t('sugg_col_order')}</th><th>${t('sugg_col_scenario')}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+// Checklist：每個 outlet × 項目一個勾選格，勾選後馬上存（一格一列，只寫有變的那一格）
+function renderChecklist(){
+  const head = `<tr><th>${t('chk_col_outlet')}</th>` + MHR_CHECKS.map(c=>`<th class="c">${t('chk_col_'+c.id)}</th>`).join('') + '</tr>';
+  const rows = MHR_OUTLETS.map(o=>{
+    const cells = MHR_CHECKS.map(c=>{
+      if(c.onlyOutlets && !c.onlyOutlets.includes(o.id)) return `<td class="c na">${t('chk_na')}</td>`;
+      const k = 'chk:'+o.id+':'+c.id;
+      const label = o.name+' - '+t('chk_col_'+c.id);
+      return `<td class="c"><input type="checkbox" data-vk="${k}" aria-label="${escapeAttr(label)}" ${vv(state,k)==='1'?'checked':''}></td>`;
+    }).join('');
+    return `<tr data-outlet="${o.id}"><td><strong>${escapeHtml(o.name)}</strong></td>${cells}</tr>`;
+  }).join('');
+  const wrap = document.getElementById('tbl-checklist');
+  wrap.innerHTML = `<table class="rep chk"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+  wrap.querySelectorAll('input[data-vk]').forEach(inp=>{
+    inp.onchange = ()=>{ state.variantValues[inp.dataset.vk] = inp.checked ? '1' : ''; scheduleAutosave(); };
+  });
+  document.getElementById('tChkKmsNote').textContent = t('chk_kms_note');
+}
+// Max guests per table：每個 outlet 一格數字
+function renderMaxGuests(){
+  document.getElementById('tMaxAgentIntro').textContent = t('max_agent_intro');
+  document.getElementById('tMaxAgentQuote').textContent = MHR_AGENT_QUOTE;
+  document.getElementById('tMaxAgentAfter').textContent = t('max_agent_after');
+  const rows = MHR_OUTLETS.map(o=>{
+    const k = 'max:'+o.id;
+    return `<tr><td><strong>${escapeHtml(o.name)}</strong></td><td class="val"><input type="number" inputmode="numeric" min="1" step="1" data-vk="${k}" placeholder="${escapeAttr(t('max_ph'))}" aria-label="${escapeAttr(o.name+' - '+t('max_col_value'))}" value="${escapeAttr(vv(state,k))}"></td></tr>`;
+  }).join('');
+  const wrap = document.getElementById('tbl-maxguests');
+  wrap.innerHTML = `<table class="rep maxg"><thead><tr><th>${t('max_col_outlet')}</th><th>${t('max_col_value')}</th></tr></thead><tbody>${rows}</tbody></table>`;
+  wrap.querySelectorAll('input[data-vk]').forEach(inp=>{
+    inp.oninput = ()=>{ state.variantValues[inp.dataset.vk] = String(inp.value||'').trim(); scheduleAutosave(); };
+  });
+}
+
 /* ---------------- Excel export (client-side snapshot, unrelated to autosave/Submit) ---------------- */
 document.getElementById('exportExcelBtn').onclick = function(){
   const wb = XLSX.utils.book_new();
@@ -800,6 +944,19 @@ document.getElementById('exportExcelBtn').onclick = function(){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.kmsUsers.map(r=>({
     Email:r.email, UserID:r.username, 'Permission Level':r.kmsLevel,
   }))), 'KMS Users');
+  if(isMhrFb()){
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(MHR_OUTLETS.map(o=>{
+      const row = { Outlet:o.name };
+      MHR_CHECKS.forEach(c=>{
+        const label = UI_STRINGS['chk_col_'+c.id].en;
+        row[label] = (c.onlyOutlets && !c.onlyOutlets.includes(o.id)) ? 'n/a' : (vv(state,'chk:'+o.id+':'+c.id)==='1' ? 'Yes' : 'No');
+      });
+      return row;
+    })), 'Checklist');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(MHR_OUTLETS.map(o=>({
+      Outlet:o.name, 'Max guests per table':vv(state,'max:'+o.id),
+    }))), 'Max Guests');
+  }
   const filename = (PROJECT_NAME ? PROJECT_NAME.replace(/[^\w\-]+/g,'_') : 'ACA-basic-settings') + '_export.xlsx';
   XLSX.writeFile(wb, filename);
 };
@@ -807,24 +964,28 @@ document.getElementById('exportExcelBtn').onclick = function(){
 /* ---------------- Sidebar / panel navigation ---------------- */
 // 2026-11-11：welcome（通用設定）移到最前面——它是所有方案都有的分頁，內容也都是整個組織層級的設定。
 const NAV_ITEMS = [
+  { id:'checklist', labelKey:'nav_checklist', variant:'mhr_fb' }, // 規格專屬：最前面
   { id:'welcome', labelKey:'nav_welcome' },
   { id:'departments', labelKey:'nav_departments' },
   { id:'scenarios', labelKey:'nav_scenarios' },
   { id:'kms', labelKey:'nav_kms' },
   { id:'faq', labelKey:'nav_faq' },
+  { id:'maxguests', labelKey:'nav_maxguests', variant:'mhr_fb' }, // 規格專屬：最後面
 ];
 function visibleNavItems(){
   const planTabs = planVisibleTabIds();
-  return NAV_ITEMS.filter(item => item.id==='kms' ? showKms() : planTabs.includes(item.id));
+  // 規格專屬分頁（variant）只看 projects.aca_variant，跟方案無關；其餘照舊（kms 只看 showKms，其他看方案）。
+  return NAV_ITEMS.filter(item => item.variant ? item.variant===ACA_VARIANT : (item.id==='kms' ? showKms() : planTabs.includes(item.id)));
 }
 function renderSidebar(){
   document.getElementById('avaSidebar').innerHTML = '<div class="nav-group-label">'+t('nav_group_label')+'</div>' +
     visibleNavItems().map((item,i)=>`
-    <button class="nav-item ${activePanel===item.id?'active':''}" onclick="switchPanel('${item.id}')">
+    <button class="nav-item ${activePanel===item.id?'active':''}" onclick="switchPanel('${item.id}', true)">
       <span class="num">${i+1}</span><span class="label">${t(item.labelKey)}</span>
     </button>`).join('');
 }
-window.switchPanel = function(id){
+window.switchPanel = function(id, byUser){
+  if(byUser) userPickedPanel = true;
   activePanel = id;
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   const target = document.getElementById('panel-'+id);
@@ -835,7 +996,9 @@ window.switchPanel = function(id){
 };
 function renderActivePanel(){
   if(activePanel==='departments'){ renderBusyCard(); renderDepartments(); }
-  else if(activePanel==='scenarios') renderScenarios();
+  else if(activePanel==='scenarios'){ renderSuggested(); renderScenarios(); }
+  else if(activePanel==='checklist') renderChecklist();
+  else if(activePanel==='maxguests') renderMaxGuests();
   else if(activePanel==='welcome') renderWelcome();
   else if(activePanel==='kms') renderKms();
   else if(activePanel==='faq') renderFaq();
@@ -872,6 +1035,10 @@ function applyStaticText(){
   document.getElementById('tKmsUserListTitle').textContent = t('kms_userlist_title');
   document.getElementById('tFaqTitle').textContent = t('faq_title');
   document.getElementById('tFaqDesc').textContent = t('faq_desc');
+  document.getElementById('tChkTitle').textContent = t('chk_title');
+  document.getElementById('tChkDesc').textContent = t('chk_desc');
+  document.getElementById('tMaxTitle').textContent = t('max_title');
+  document.getElementById('tMaxDesc').textContent = t('max_desc');
 }
 function applyUiLanguage(){
   if(welcomeIsDefault) state.welcome = defaultWelcome(PROJECT_NAME, uiLang);
@@ -983,6 +1150,14 @@ async function saveToSupabase(){
     ops.push(...diffRepeater(prev.kmsUsers, cur.kmsUsers, 'web_portal_users', r=>({project_id:PROJECT_ID, email:r.email, username:r.username, kms_level:r.kmsLevel, portal_level:r.portalLevel||'Level-1', is_admin:!!r.isAdmin})));
   }
   ops.push(...diffRepeater(prev.faqDocuments, cur.faqDocuments, 'aca_faq_documents', r=>({project_id:PROJECT_ID, name:r.name, url:r.url})));
+  // 2026-12-15：規格專屬欄位（aca_variant_values）一格一列，只 upsert 有變動的那幾格。五個 outlet 會在不同
+  // 瀏覽器各自填同一份表單，整包覆寫會讓後存檔的人把別人剛勾的項目蓋掉，所以不能存成單一 jsonb。
+  const vKeys = new Set([...Object.keys(prev.variantValues||{}), ...Object.keys(cur.variantValues||{})]);
+  vKeys.forEach(k=>{
+    if(vv(prev,k) !== vv(cur,k)){
+      ops.push(sb.from('aca_variant_values').upsert({project_id:PROJECT_ID, key:k, value:vv(cur,k), updated_at:new Date().toISOString()}, {onConflict:'project_id,key'}).throwOnError());
+    }
+  });
   await Promise.all(ops);
   lastSynced = cur;
 }
@@ -1065,17 +1240,18 @@ async function seedDefaultsIfEmpty(){
 async function loadFromSupabase(){
   if(!PROJECT_ID){ markSaved('no-id'); showBanner('banner_no_project'); return; }
   isHydrating = true;
-  let projRes, deptRes, scenRes, welcomeRes, kmsRes, faqRes;
+  let projRes, deptRes, scenRes, welcomeRes, kmsRes, faqRes, variantRes;
   try{
-    [projRes, deptRes, scenRes, welcomeRes, kmsRes, faqRes] = await Promise.all([
-      sb.from('projects').select('id,name,products,aca_plan,aca_call_scope').eq('id', PROJECT_ID).maybeSingle(),
+    [projRes, deptRes, scenRes, welcomeRes, kmsRes, faqRes, variantRes] = await Promise.all([
+      sb.from('projects').select('id,name,products,aca_plan,aca_call_scope,aca_variant').eq('id', PROJECT_ID).maybeSingle(),
       sb.from('aca_transfer_departments').select('*').eq('project_id', PROJECT_ID).order('sort_order'),
       sb.from('aca_transfer_scenarios').select('*').eq('project_id', PROJECT_ID).order('sort_order'),
       sb.from('aca_welcome_messages').select('*').eq('project_id', PROJECT_ID).maybeSingle(),
       sb.from('web_portal_users').select('*').eq('project_id', PROJECT_ID).order('sort_order'),
       sb.from('aca_faq_documents').select('*').eq('project_id', PROJECT_ID).order('sort_order'),
+      sb.from('aca_variant_values').select('key,value').eq('project_id', PROJECT_ID),
     ]);
-    [projRes, deptRes, scenRes, welcomeRes, kmsRes, faqRes].forEach(r=>{ if(r.error) throw r.error; });
+    [projRes, deptRes, scenRes, welcomeRes, kmsRes, faqRes, variantRes].forEach(r=>{ if(r.error) throw r.error; });
   }catch(e){
     console.error('loadFromSupabase failed', e);
     markSaved('error'); showBanner('banner_connection_error');
@@ -1088,6 +1264,7 @@ async function loadFromSupabase(){
     PRODUCTS = projRes.data.products || [];
     ACA_PLAN = projRes.data.aca_plan || 'Original';
     ACA_CALL_SCOPE = projRes.data.aca_call_scope || '';
+    ACA_VARIANT = projRes.data.aca_variant || '';
   }
   renderBrandSub();
 
@@ -1123,6 +1300,9 @@ async function loadFromSupabase(){
 
   state.callLogEmails = (Array.isArray(wRow.call_log_emails) ? wRow.call_log_emails : []).map(email=>({ _id:uid(), email:email||'' }));
 
+  state.variantValues = {};
+  (variantRes.data||[]).forEach(r=>{ if(r && r.key) state.variantValues[r.key] = String(r.value==null?'':r.value); });
+
   lastSynced = snapshot(state);
   // 沒有任何收件人時先給一列空白輸入框（拍完快照後才套用；空白列不會寫進資料庫，見 saveToSupabase）。
   if(!state.callLogEmails.length) state.callLogEmails = [{_id:uid(), email:''}];
@@ -1138,6 +1318,8 @@ async function loadFromSupabase(){
   // to 'welcome' (通用設定 — visible under every plan) if activePanel is no longer in the visible set
   // (shouldn't normally happen since activePanel starts on 'welcome', but guards against a
   // stale deep-link landing straight on a tab this plan/product combo doesn't show).
+  // 規格專屬分頁（2026-12-15）：有規格時第一個分頁是 Checklist，沒被使用者操作過就落在這裡。
+  if(isMhrFb() && !userPickedPanel && activePanel==='welcome') activePanel = 'checklist';
   if(!visibleNavItems().some(item=>item.id===activePanel)) activePanel = 'welcome';
   renderSidebar();
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));

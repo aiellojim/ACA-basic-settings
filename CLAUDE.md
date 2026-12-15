@@ -152,6 +152,24 @@
   - 順手把轉接部門／轉接情境的欄位標題改成「轉接通話記錄 Email」（原「發送通話記錄 Email」／「Email」），
     `dept_desc` 補一句說明；Excel 匯出多一張 `All Call Record Emails` sheet（略過空白列）。
 
+- **規格變體 `projects.aca_variant`（2026-12-15，目前只有 `mhr_fb`＝MHR F&B Booking Agent）**：由 hotel-dashboard
+  「ACA 設定 → 表單規格」維護，表單只讀（`loadFromSupabase()` 的 `projects` select 帶 `aca_variant`，存進
+  `ACA_VARIANT`，判斷用 `isMhrFb()`）。空字串＝標準規格，行為完全不變。`mhr_fb` 多三塊：
+  - **Checklist** 分頁（`NAV_ITEMS` 項目帶 `variant:'mhr_fb'`，排第一；`visibleNavItems()` 對 variant 項目只看
+    `ACA_VARIANT`、不看方案）。載入完成後若使用者還沒點過側邊欄（`userPickedPanel`）就落地在這個分頁。五個 outlet
+    （The Buffet／Earthember／SanSara／Hua Ting／Tien Court，常數 `MHR_OUTLETS`）× 五項（`MHR_CHECKS`），
+    KMS 那一項只有 The Buffet 有、其他 outlet 顯示 n/a。**純手動勾選，不從別的欄位自動推算。**
+  - 轉接情境分頁標題與說明文字之後、Scenarios 表之前的唯讀卡片 `cardSuggested`（`renderSuggested()`）：六個建議
+    情境（`MHR_SUGGESTED_SCENARIOS`）。情境文字是要照字面輸入的內容，三種介面語言都維持英文，只有標題／欄名／說明翻譯。
+  - 最後一個分頁 **Max Guests per Table**：每個 outlet 一格數字，加 AI 客服超過上限時會講的英文台詞
+    （`MHR_AGENT_QUOTE`，原文不翻譯）。
+  - 資料存 `aca_variant_values`（一格一列，`key` 是 `chk:<outlet>:<item>` 或 `max:<outlet>`），存檔只 upsert
+    有變動的那幾格（`saveToSupabase()` 比對 `variantValues`）。**這是刻意偏離「不開新表」原則的例外**：五個 outlet
+    在不同瀏覽器填同一份表單，整包 jsonb 覆寫會互相蓋掉。Excel 匯出多 `Checklist`、`Max Guests` 兩張 sheet
+    （只有 `mhr_fb` 才有）。
+  - 已知取捨：別的 outlet 的異動要重新整理才看得到（沒有 realtime）；規格專案如果沒有 `aca_transfer_scenarios`
+    資料，seed 仍會塞 21 筆中文預設情境（沒改）。
+
 ## 尚未完成的事（Jim 之後要做的）
 
 1. ~~在本機建立這個 repo~~ 已完成：`git init` + GitHub repo `aiellojim/ACA-basic-settings` + push。
