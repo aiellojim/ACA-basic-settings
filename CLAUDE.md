@@ -159,7 +159,8 @@
     `ACA_VARIANT`、不看方案）。載入完成後若使用者還沒點過側邊欄（`userPickedPanel`）就落地在這個分頁。五個 outlet
     （The Buffet／Earthember／SanSara／Hua Ting／Tien Court，常數 `MHR_OUTLETS`）× 五項（`MHR_CHECKS`），
     五項對每個 outlet 都是勾選框（2026-12-15 起 KMS 那一項不再限定 The Buffet、不再有 n/a，也拿掉了 Buffet 專屬的
-    Go Live 提醒）。表格用固定等寬欄、欄名括號內容另起一行。**純手動勾選，不從別的欄位自動推算。**
+    Go Live 提醒）。**版面是「欄＝outlet、列＝檢查項目」**（2026-12-15 由「列＝outlet」轉置，因為長文字放欄標題會擠成三、四行；
+    括號補充用淡灰字接在項目名稱後）。資料鍵 `chk:<outlet>:<item>` 與 Excel 匯出（一個 outlet 一列）不受版面影響。**純手動勾選，不從別的欄位自動推算。**
   - 轉接情境分頁標題與說明文字之後、Scenarios 表之前的唯讀卡片 `cardSuggested`（`renderSuggested()`）：六個建議
     情境（`MHR_SUGGESTED_SCENARIOS`）。情境文字是要照字面輸入的內容，三種介面語言都維持英文，只有標題／欄名／說明翻譯。
   - 最後一個分頁 **Max Guests per Table**：每個 outlet 一格數字，加 AI 客服超過上限時會講的英文台詞
