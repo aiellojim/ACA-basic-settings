@@ -78,14 +78,17 @@
   .lockbar-pin{border:1px solid #fed7aa;background:#fff;color:var(--ava-text);padding:0 10px;height:var(--ctrl-h-sm);border-radius:8px;font-size:var(--fs);font-family:inherit;box-sizing:border-box;width:130px;}
   .lockbar-err{font-size:12px;color:#dc2626;}
   /* MHR F&B 專屬分頁（2026-12-15）：checklist 勾選表、建議情境唯讀表、Max guests 表 */
-  table.rep.chk th{white-space:normal;vertical-align:bottom;line-height:1.4;}
+  table.rep.chk{table-layout:fixed;min-width:720px;}
+  table.rep.chk th:first-child{width:120px;}
+  table.rep.chk th{white-space:normal;vertical-align:bottom;line-height:1.4;padding:9px 6px;}
+  table.rep.chk td{vertical-align:middle;padding:11px 6px;}
   table.rep.chk th.c, table.rep.chk td.c{text-align:center;}
-  table.rep.chk td.na{color:var(--ava-text-light);}
+  table.rep.chk th.c{text-wrap:balance;}
   table.rep.chk input[type=checkbox]{width:18px;min-width:0;height:18px;padding:0;accent-color:var(--ava-primary);cursor:pointer;vertical-align:middle;}
   table.rep.static td{padding:10px 8px;}
   table.rep.static td.ord{width:64px;color:var(--ava-text-light);}
   table.rep.maxg td.val{width:200px;}
-  .agent-quote{margin:0 0 12px;padding:10px 14px;border-left:3px solid var(--ava-accent);background:#f8fafc;border-radius:0 8px 8px 0;line-height:1.6;color:var(--ava-text);}
+  .agent-quote{margin:8px 0;padding:8px 12px;border-left:3px solid #14b8a6;background:#fff;border-radius:0 6px 6px 0;line-height:1.6;color:var(--ava-text);}
   .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:999;}
   .modal-box{background:#fff;border-radius:14px;padding:24px;}
   @media(max-width:860px){
@@ -130,7 +133,6 @@
         <p class="panel-sub" id="tChkDesc"></p>
         <div class="card">
           <div id="tbl-checklist"></div>
-          <div class="note" id="tChkKmsNote" style="margin:14px 0 0;"></div>
         </div>
       </div>
 
@@ -231,9 +233,11 @@
         <h1 id="tMaxTitle">Max Guests per Table</h1>
         <p class="panel-sub" id="tMaxDesc"></p>
         <div class="card">
-          <p id="tMaxAgentIntro" style="margin:0 0 8px;line-height:1.6;"></p>
-          <blockquote class="agent-quote" id="tMaxAgentQuote"></blockquote>
-          <p id="tMaxAgentAfter" style="margin:0 0 14px;line-height:1.6;"></p>
+          <div class="note">
+            <p id="tMaxAgentIntro" style="margin:0;"></p>
+            <blockquote class="agent-quote" id="tMaxAgentQuote"></blockquote>
+            <p id="tMaxAgentAfter" style="margin:0;"></p>
+          </div>
           <div id="tbl-maxguests"></div>
         </div>
       </div>
@@ -386,13 +390,12 @@ const MHR_OUTLETS = [
   { id:'huating',    name:'Hua Ting' },
   { id:'tiencourt',  name:'Tien Court' },
 ];
-// onlyOutlets：只有列出的 outlet 有這一項，其他 outlet 顯示 n/a（KMS 內容只有 The Buffet 有）。
 const MHR_CHECKS = [
   { id:'scenarios' },
   { id:'extension' },
   { id:'maxguests' },
   { id:'screenshot' },
-  { id:'kms', onlyOutlets:['buffet'] },
+  { id:'kms' },
 ];
 // 建議情境是要照字面輸入的內容，所以不分語言（只有標題／欄名／說明是三語）。
 const MHR_SUGGESTED_SCENARIOS = [
@@ -531,16 +534,14 @@ const UI_STRINGS = {
   chk_col_maxguests:{ en:'Max Guests per Table Sent (Matches TableCheck)', zh:'已提供每桌人數上限（與 TableCheck 一致）', ja:'1卓の最大人数を送付済み（TableCheckと一致）' },
   chk_col_screenshot:{ en:'Screenshot Sent', zh:'已寄送截圖', ja:'スクリーンショット送付済み' },
   chk_col_kms:{ en:'KMS Content Published (Go Live)', zh:'KMS 內容已發佈（Go Live）', ja:'KMSコンテンツ公開済み（Go Live）' },
-  chk_na:{ en:'n/a', zh:'不適用', ja:'対象外' },
-  chk_kms_note:{ en:'The Buffet: any change to the KMS content only takes effect after you click Publish (Go Live). Please check that it has been published.', zh:'The Buffet：KMS 內容的任何異動，都要按下 Publish (Go Live) 後才會生效，請確認已發佈。', ja:'The Buffet：KMSコンテンツの変更は、Publish (Go Live) をクリックして初めて反映されます。公開済みかご確認ください。' },
   sugg_title:{ en:'Our Suggested Scenarios', zh:'建議的轉接情境', ja:'推奨シナリオ' },
-  sugg_note:{ en:'Enter these scenarios in the Scenario column below, one per row, in this order. On each row keep Handling as Transfer to human, select your outlet in Department, and make sure its live-staff Extension and a Transfer Record Email are filled in. If there is any other situation where the agent should pass the call to your staff, add it as an extra row below the six.', zh:'請依序將以下情境輸入下方「場景」欄，一列一個。每列的處理方式維持「轉接人工」，部門選擇您的餐廳，並確認已填寫該餐廳的現場人員分機與轉接通話記錄 Email。若還有其他希望 AI 客服轉給同仁處理的情況，請在這六列下方自行新增。', ja:'下の「シナリオ」欄に、以下のシナリオを順番に1行ずつ入力してください。各行の処理方法は「担当者に転送」のままにし、部署で自分の店舗を選択して、現場スタッフの内線と転送通話記録メールを入力してください。ほかにスタッフへ転送したい場面がある場合は、この6行の下に行を追加してください。' },
+  sugg_note:{ en:'Enter these in the Scenarios table below, one per row, in order. Keep Handling as Transfer to human, select your outlet in Department, and fill in Extension and Transfer Record Email. Add any other situations as extra rows below the six.', zh:'請依序輸入下方場景表，一列一個。處理方式維持「轉接人工」、部門選您的餐廳，並填寫分機與轉接通話記錄 Email。其他需要轉給同仁的情況，請在這六列下方自行新增。', ja:'下のシナリオ表に順番に1行ずつ入力してください。処理方法は「担当者に転送」のまま、部署で自店舗を選び、内線と転送通話記録メールを入力します。ほかに転送したい場面は、この6行の下に追加してください。' },
   sugg_col_order:{ en:'Order', zh:'順序', ja:'順番' },
   sugg_col_scenario:{ en:'Scenario to Type', zh:'請輸入的情境', ja:'入力するシナリオ' },
   max_title:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
-  max_desc:{ en:'Please send us the maximum number of guests one table can take at your outlet. It must match what TableCheck shows. We will configure it for you.', zh:'請提供貴餐廳每桌最多可容納的人數，需與 TableCheck 顯示的數字一致，我們會為您設定。', ja:'各店舗で1卓に着席できる最大人数をお知らせください。TableCheckの表示と一致している必要があります。設定はこちらで行います。' },
-  max_agent_intro:{ en:'If a guest asks for more than that, the agent will say:', zh:'若客人要求的人數超過上限，AI 客服會這樣回覆：', ja:'お客様が上限を超える人数を希望された場合、AIエージェントは次のように案内します：' },
-  max_agent_after:{ en:'Then the call goes to your staff. If your limit changes later, just tell us and we will update the agent.', zh:'之後通話會轉接給貴餐廳的同仁。若上限日後有變動，請告知我們，我們會更新 AI 客服設定。', ja:'その後、通話は店舗スタッフに転送されます。上限が変更になった場合はお知らせください。AIエージェントの設定を更新します。' },
+  max_desc:{ en:'Please send us the maximum number of guests one table can take at your outlet. It must match what TableCheck shows.', zh:'請提供貴餐廳每桌最多可容納的人數，需與 TableCheck 顯示的數字一致。', ja:'各店舗で1卓に着席できる最大人数をお知らせください。TableCheckの表示と一致している必要があります。' },
+  max_agent_intro:{ en:'If a guest asks for more than the limit, the agent says:', zh:'若客人要求的人數超過上限，AI 客服會回覆：', ja:'上限を超える人数を希望された場合、AIエージェントは次のように案内します：' },
+  max_agent_after:{ en:'The call then goes to your staff. If your limit changes, let us know and we will update the agent.', zh:'之後通話會轉給貴餐廳同仁。上限若有變動，請告知我們更新設定。', ja:'その後、通話は店舗スタッフに転送されます。上限が変わった場合はお知らせください。エージェントの設定を更新します。' },
   max_col_outlet:{ en:'Outlet', zh:'餐廳', ja:'店舗' },
   max_col_value:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
   max_ph:{ en:'e.g. 8', zh:'例：8', ja:'例：8' },
@@ -917,10 +918,11 @@ function renderSuggested(){
 }
 // Checklist：每個 outlet × 項目一個勾選格，勾選後馬上存（一格一列，只寫有變的那一格）
 function renderChecklist(){
-  const head = `<tr><th>${t('chk_col_outlet')}</th>` + MHR_CHECKS.map(c=>`<th class="c">${t('chk_col_'+c.id)}</th>`).join('') + '</tr>';
+  // 括號內容（Matches TableCheck、Go Live）另起一行，每個欄位標題都是「名稱＋括號補充」兩行以內。
+  const chkHead = txt => escapeHtml(txt).replace(/\s*([(（])/, '<br>$1');
+  const head = `<tr><th>${t('chk_col_outlet')}</th>` + MHR_CHECKS.map(c=>`<th class="c">${chkHead(t('chk_col_'+c.id))}</th>`).join('') + '</tr>';
   const rows = MHR_OUTLETS.map(o=>{
     const cells = MHR_CHECKS.map(c=>{
-      if(c.onlyOutlets && !c.onlyOutlets.includes(o.id)) return `<td class="c na">${t('chk_na')}</td>`;
       const k = 'chk:'+o.id+':'+c.id;
       const label = o.name+' - '+t('chk_col_'+c.id);
       return `<td class="c"><input type="checkbox" data-vk="${k}" aria-label="${escapeAttr(label)}" ${vv(state,k)==='1'?'checked':''}></td>`;
@@ -928,11 +930,10 @@ function renderChecklist(){
     return `<tr data-outlet="${o.id}"><td><strong>${escapeHtml(o.name)}</strong></td>${cells}</tr>`;
   }).join('');
   const wrap = document.getElementById('tbl-checklist');
-  wrap.innerHTML = `<table class="rep chk"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+  wrap.innerHTML = `<div style="overflow-x:auto;"><table class="rep chk"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
   wrap.querySelectorAll('input[data-vk]').forEach(inp=>{
     inp.onchange = ()=>{ state.variantValues[inp.dataset.vk] = inp.checked ? '1' : ''; scheduleAutosave(); };
   });
-  document.getElementById('tChkKmsNote').textContent = t('chk_kms_note');
 }
 // Max guests per table：每個 outlet 一格數字
 function renderMaxGuests(){
@@ -982,7 +983,7 @@ document.getElementById('exportExcelBtn').onclick = function(){
       const row = { Outlet:o.name };
       MHR_CHECKS.forEach(c=>{
         const label = UI_STRINGS['chk_col_'+c.id].en;
-        row[label] = (c.onlyOutlets && !c.onlyOutlets.includes(o.id)) ? 'n/a' : (vv(state,'chk:'+o.id+':'+c.id)==='1' ? 'Yes' : 'No');
+        row[label] = vv(state,'chk:'+o.id+':'+c.id)==='1' ? 'Yes' : 'No';
       });
       return row;
     })), 'Checklist');
