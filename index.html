@@ -80,11 +80,13 @@
   /* MHR F&B 專屬分頁（2026-12-15）：checklist 勾選表、建議情境唯讀表、Max guests 表 */
   /* 欄＝outlet（名稱短）、列＝檢查項目（文字長），長文字放列、短文字放欄，表頭才不會擠成好幾行 */
   table.rep.chk{table-layout:fixed;min-width:560px;}
-  table.rep.chk th:first-child{width:36%;}
+  table.rep.chk th:first-child{width:40%;}
   table.rep.chk th{padding:10px 8px;}
   table.rep.chk td{vertical-align:middle;padding:12px 8px;}
   table.rep.chk th.c, table.rep.chk td.c{text-align:center;}
   table.rep.chk td.item{font-weight:600;color:var(--ava-text);}
+  table.rep.chk td.item a{color:var(--ava-primary);text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;}
+  table.rep.chk td.item a:hover{text-decoration-style:solid;}
   table.rep.chk td.item .sub{font-weight:400;color:var(--ava-text-light);}
   table.rep.chk tbody tr:hover td{background:#f8fafc;}
   table.rep.chk input[type=checkbox]{width:18px;min-width:0;height:18px;padding:0;accent-color:var(--ava-primary);cursor:pointer;vertical-align:middle;}
@@ -393,11 +395,14 @@ const MHR_OUTLETS = [
   { id:'huating',    name:'Hua Ting' },
   { id:'tiencourt',  name:'Tien Court' },
 ];
+// goto：項目名稱做成連結，點了跳到該項目實際填寫的分頁（該分頁在此專案看得到才會是連結）。
+// 順序就是畫面順序：General Settings 確認排第一；Extension 跟 Scenarios 在同一個分頁（Transfer Scenarios）填。
 const MHR_CHECKS = [
-  { id:'scenarios' },
-  { id:'extension' },
-  { id:'maxguests' },
+  { id:'general',    goto:'welcome' },
+  { id:'scenarios',  goto:'scenarios' },
+  { id:'extension',  goto:'scenarios' },
   { id:'screenshot' },
+  { id:'maxguests',  goto:'maxguests' },
   { id:'kms' },
 ];
 // 建議情境是要照字面輸入的內容，所以不分語言（只有標題／欄名／說明是三語）。
@@ -530,12 +535,13 @@ const UI_STRINGS = {
   nav_maxguests:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
   welcome_outlets_note:{ en:'Each outlet has its own opening greeting. Please fill in the one for your outlet only.', zh:'每間餐廳各有自己的歡迎詞，請只填寫貴餐廳那一張。', ja:'歓迎メッセージは店舗ごとに設定します。ご自身の店舗のカードのみ入力してください。' },
   chk_title:{ en:'Checklist by Outlet', zh:'各餐廳完成清單', ja:'店舗別チェックリスト' },
-  chk_desc:{ en:'Tick each item once your outlet has completed it. Your ticks are saved automatically.', zh:'各餐廳完成項目後請勾選，勾選狀態會自動儲存。', ja:'各店舗で完了した項目にチェックを入れてください。チェックは自動で保存されます。' },
+  chk_desc:{ en:'Tick each item once your outlet has completed it. Underlined items link to the tab where you fill them in. Your ticks are saved automatically.', zh:'各餐廳完成項目後請勾選，有底線的項目可點擊跳到實際填寫的分頁。勾選狀態會自動儲存。', ja:'各店舗で完了した項目にチェックを入れてください。下線付きの項目は入力するタブへ移動できます。チェックは自動で保存されます。' },
   chk_col_item:{ en:'Item', zh:'項目', ja:'項目' },
+  chk_col_general:{ en:'General Settings Confirmation (Review Your Entries)', zh:'通用設定確認（請再檢視已填寫內容）', ja:'共通設定の確認（入力内容の再確認）' },
   chk_col_scenarios:{ en:'Scenarios Submitted', zh:'已提交轉接情境', ja:'シナリオ提出済み' },
   chk_col_extension:{ en:'Extension Entered', zh:'已填寫分機', ja:'内線入力済み' },
   chk_col_maxguests:{ en:'Max Guests per Table Sent (Matches TableCheck)', zh:'已提供每桌人數上限（與 TableCheck 一致）', ja:'1卓の最大人数を送付済み（TableCheckと一致）' },
-  chk_col_screenshot:{ en:'Screenshot Sent', zh:'已寄送截圖', ja:'スクリーンショット送付済み' },
+  chk_col_screenshot:{ en:'Screenshot Sent to WhatsApp Group', zh:'已傳送截圖至 WhatsApp 群組', ja:'スクリーンショットをWhatsAppグループに送付済み' },
   chk_col_kms:{ en:'KMS Content Published (Go Live)', zh:'KMS 內容已發佈（Go Live）', ja:'KMSコンテンツ公開済み（Go Live）' },
   sugg_title:{ en:'Our Suggested Scenarios', zh:'建議的轉接情境', ja:'推奨シナリオ' },
   sugg_note:{ en:'Enter these in the Scenarios table below, one per row, in order. Keep Handling as Transfer to human, select your outlet in Department, and fill in Extension and Transfer Record Email. Add any other situations as extra rows below the six.', zh:'請依序輸入下方場景表，一列一個。處理方式維持「轉接人工」、部門選您的餐廳，並填寫分機與轉接通話記錄 Email。其他需要轉給同仁的情況，請在這六列下方自行新增。', ja:'下のシナリオ表に順番に1行ずつ入力してください。処理方法は「担当者に転送」のまま、部署で自店舗を選び、内線と転送通話記録メールを入力します。ほかに転送したい場面は、この6行の下に追加してください。' },
@@ -922,7 +928,17 @@ function renderSuggested(){
 // Checklist：每個 outlet × 項目一個勾選格，勾選後馬上存（一格一列，只寫有變的那一格）
 function renderChecklist(){
   // 欄＝outlet、列＝檢查項目。括號補充（Matches TableCheck、Go Live）用較淡的字跟在項目名稱後面。
-  const itemLabel = txt => escapeHtml(txt).replace(/\s*([(（].*)$/, ' <span class="sub">$1</span>');
+  const visibleIds = visibleNavItems().map(i=>i.id);
+  const itemLabel = (c) => {
+    const txt = t('chk_col_'+c.id);
+    const m = txt.match(/^(.*?)(\s*[(（].*)?$/);
+    const name = escapeHtml(m[1]);
+    const sub = m[2] ? ' <span class="sub">'+escapeHtml(m[2].trim())+'</span>' : '';
+    const navLabel = c.goto ? (NAV_ITEMS.find(n=>n.id===c.goto) ? t(NAV_ITEMS.find(n=>n.id===c.goto).labelKey) : '') : '';
+    return (c.goto && visibleIds.includes(c.goto))
+      ? `<a href="#" data-goto="${c.goto}" title="${escapeAttr(navLabel)}">${name}</a>${sub}`
+      : name+sub;
+  };
   const head = `<tr><th>${t('chk_col_item')}</th>` + MHR_OUTLETS.map(o=>`<th class="c">${escapeHtml(o.name)}</th>`).join('') + '</tr>';
   const rows = MHR_CHECKS.map(c=>{
     const cells = MHR_OUTLETS.map(o=>{
@@ -930,12 +946,15 @@ function renderChecklist(){
       const label = o.name+' - '+t('chk_col_'+c.id);
       return `<td class="c"><input type="checkbox" data-vk="${k}" aria-label="${escapeAttr(label)}" ${vv(state,k)==='1'?'checked':''}></td>`;
     }).join('');
-    return `<tr data-item="${c.id}"><td class="item">${itemLabel(t('chk_col_'+c.id))}</td>${cells}</tr>`;
+    return `<tr data-item="${c.id}"><td class="item">${itemLabel(c)}</td>${cells}</tr>`;
   }).join('');
   const wrap = document.getElementById('tbl-checklist');
   wrap.innerHTML = `<div style="overflow-x:auto;"><table class="rep chk"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
   wrap.querySelectorAll('input[data-vk]').forEach(inp=>{
     inp.onchange = ()=>{ state.variantValues[inp.dataset.vk] = inp.checked ? '1' : ''; scheduleAutosave(); };
+  });
+  wrap.querySelectorAll('a[data-goto]').forEach(a=>{
+    a.onclick = e=>{ e.preventDefault(); window.switchPanel(a.dataset.goto, true); };
   });
 }
 // Max guests per table：每個 outlet 一格數字

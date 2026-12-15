@@ -157,7 +157,9 @@
   `ACA_VARIANT`，判斷用 `isMhrFb()`）。空字串＝標準規格，行為完全不變。`mhr_fb` 多三塊：
   - **Checklist** 分頁（`NAV_ITEMS` 項目帶 `variant:'mhr_fb'`，排第一；`visibleNavItems()` 對 variant 項目只看
     `ACA_VARIANT`、不看方案）。載入完成後若使用者還沒點過側邊欄（`userPickedPanel`）就落地在這個分頁。五個 outlet
-    （The Buffet／Earthember／SanSara／Hua Ting／Tien Court，常數 `MHR_OUTLETS`）× 五項（`MHR_CHECKS`），
+    （The Buffet／Earthember／SanSara／Hua Ting／Tien Court，常數 `MHR_OUTLETS`）× 六項（`MHR_CHECKS`，順序即畫面順序：
+    `general` 通用設定確認、`scenarios`、`extension`、`screenshot`＝傳到 WhatsApp 群組、`maxguests`、`kms`）。項目名稱若有 `goto`
+    就是連結，點了跳到實際填寫的分頁（`scenarios`／`extension` 都在 Transfer Scenarios；該分頁在此專案看不到就退回純文字），
     五項對每個 outlet 都是勾選框（2026-12-15 起 KMS 那一項不再限定 The Buffet、不再有 n/a，也拿掉了 Buffet 專屬的
     Go Live 提醒）。**版面是「欄＝outlet、列＝檢查項目」**（2026-12-15 由「列＝outlet」轉置，因為長文字放欄標題會擠成三、四行；
     括號補充用淡灰字接在項目名稱後）。資料鍵 `chk:<outlet>:<item>` 與 Excel 匯出（一個 outlet 一列）不受版面影響。**純手動勾選，不從別的欄位自動推算。**
