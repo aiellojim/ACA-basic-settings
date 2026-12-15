@@ -126,7 +126,7 @@
       <!-- MHR F&B 規格（projects.aca_variant = mhr_fb）專屬分頁：Checklist 在最前面（2026-12-15），Max guests 在最後面。
            資料存 aca_variant_values（一格一列，見 supabase/migrations/20261215_aca_variant.sql）。 -->
       <div id="panel-checklist" class="panel">
-        <h1 id="tChkTitle">Checklist by outlet</h1>
+        <h1 id="tChkTitle">Checklist by Outlet</h1>
         <p class="panel-sub" id="tChkDesc"></p>
         <div class="card">
           <div id="tbl-checklist"></div>
@@ -156,7 +156,7 @@
         <p class="panel-sub" id="tScenDesc">21 preset scenarios are pre-filled below — you can edit, delete, or add your own.</p>
         <!-- 建議情境（唯讀）：只有 aca_variant = mhr_fb 才顯示，見 renderSuggested() -->
         <div class="card" id="cardSuggested" style="display:none;">
-          <h3 id="tSuggCardTitle">Our suggested scenarios</h3>
+          <h3 id="tSuggCardTitle">Our Suggested Scenarios</h3>
           <p id="tSuggNote" style="margin:0 0 10px;line-height:1.6;"></p>
           <div id="tbl-suggested"></div>
         </div>
@@ -169,12 +169,18 @@
       <div id="panel-welcome" class="panel">
         <h1 id="tWelcomeTitle">Welcome Message</h1>
         <p class="panel-sub" id="tWelcomeDesc">Shown as the AI agent's opening greeting for this organization.</p>
-        <div class="card">
+        <div class="card" id="cardWelcome">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ava-border);padding-bottom:10px;margin-bottom:14px;">
             <h3 style="margin:0;border-bottom:none;padding-bottom:0;" id="tWelcomeCardTitle">Welcome Message</h3>
             <button type="button" class="btn small" id="restoreWelcomeBtn">Restore Default</button>
           </div>
           <textarea id="welcomeTextarea" rows="4" style="width:100%;box-sizing:border-box;border:1px solid var(--ava-border);border-radius:8px;padding:10px;font-size:var(--fs);font-family:inherit;"></textarea>
+        </div>
+        <!-- MHR F&B 規格（aca_variant = mhr_fb，2026-12-15）：每個 outlet 一張自己的歡迎詞卡片，取代上面那張單一卡片。
+             存 aca_variant_values 的 welcome:<outlet>，不寫 aca_welcome_messages.welcome。 -->
+        <div id="welcomeOutlets" style="display:none;">
+          <div class="note" id="tWelcomeOutletsNote"></div>
+          <div id="welcomeOutletCards"></div>
         </div>
         <!-- 全部通話記錄收件人（2026-11-11）：整個組織層級、所有方案都顯示（SuperLite 沒有轉接分頁，所以放這裡）。
              資料存 aca_welcome_messages.call_log_emails（text[]），僅供記錄，後端不讀取；跟轉接部門／情境的通話記錄 Email 是兩件事。 -->
@@ -516,26 +522,27 @@ const UI_STRINGS = {
   // ---- MHR F&B 規格（2026-12-15）----
   nav_checklist:{ en:'Checklist', zh:'完成清單', ja:'チェックリスト' },
   nav_maxguests:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
-  chk_title:{ en:'Checklist by outlet', zh:'各餐廳完成清單', ja:'店舗別チェックリスト' },
+  welcome_outlets_note:{ en:'Each outlet has its own opening greeting. Please fill in the one for your outlet only.', zh:'每間餐廳各有自己的歡迎詞，請只填寫貴餐廳那一張。', ja:'歓迎メッセージは店舗ごとに設定します。ご自身の店舗のカードのみ入力してください。' },
+  chk_title:{ en:'Checklist by Outlet', zh:'各餐廳完成清單', ja:'店舗別チェックリスト' },
   chk_desc:{ en:'Tick each item once your outlet has completed it. Your ticks are saved automatically.', zh:'各餐廳完成項目後請勾選，勾選狀態會自動儲存。', ja:'各店舗で完了した項目にチェックを入れてください。チェックは自動で保存されます。' },
   chk_col_outlet:{ en:'Outlet', zh:'餐廳', ja:'店舗' },
-  chk_col_scenarios:{ en:'Scenarios submitted', zh:'已提交轉接情境', ja:'シナリオ提出済み' },
-  chk_col_extension:{ en:'Extension entered', zh:'已填寫分機', ja:'内線入力済み' },
-  chk_col_maxguests:{ en:'Max guests per table sent (matches TableCheck)', zh:'已提供每桌人數上限（與 TableCheck 一致）', ja:'1卓の最大人数を送付済み（TableCheckと一致）' },
-  chk_col_screenshot:{ en:'Screenshot sent', zh:'已寄送截圖', ja:'スクリーンショット送付済み' },
-  chk_col_kms:{ en:'KMS content published (Go Live)', zh:'KMS 內容已發佈（Go Live）', ja:'KMSコンテンツ公開済み（Go Live）' },
+  chk_col_scenarios:{ en:'Scenarios Submitted', zh:'已提交轉接情境', ja:'シナリオ提出済み' },
+  chk_col_extension:{ en:'Extension Entered', zh:'已填寫分機', ja:'内線入力済み' },
+  chk_col_maxguests:{ en:'Max Guests per Table Sent (Matches TableCheck)', zh:'已提供每桌人數上限（與 TableCheck 一致）', ja:'1卓の最大人数を送付済み（TableCheckと一致）' },
+  chk_col_screenshot:{ en:'Screenshot Sent', zh:'已寄送截圖', ja:'スクリーンショット送付済み' },
+  chk_col_kms:{ en:'KMS Content Published (Go Live)', zh:'KMS 內容已發佈（Go Live）', ja:'KMSコンテンツ公開済み（Go Live）' },
   chk_na:{ en:'n/a', zh:'不適用', ja:'対象外' },
   chk_kms_note:{ en:'The Buffet: any change to the KMS content only takes effect after you click Publish (Go Live). Please check that it has been published.', zh:'The Buffet：KMS 內容的任何異動，都要按下 Publish (Go Live) 後才會生效，請確認已發佈。', ja:'The Buffet：KMSコンテンツの変更は、Publish (Go Live) をクリックして初めて反映されます。公開済みかご確認ください。' },
-  sugg_title:{ en:'Our suggested scenarios', zh:'建議的轉接情境', ja:'推奨シナリオ' },
+  sugg_title:{ en:'Our Suggested Scenarios', zh:'建議的轉接情境', ja:'推奨シナリオ' },
   sugg_note:{ en:'Enter these scenarios in the Scenario column below, one per row, in this order. On each row keep Handling as Transfer to human, select your outlet in Department, and make sure its live-staff Extension and a Transfer Record Email are filled in. If there is any other situation where the agent should pass the call to your staff, add it as an extra row below the six.', zh:'請依序將以下情境輸入下方「場景」欄，一列一個。每列的處理方式維持「轉接人工」，部門選擇您的餐廳，並確認已填寫該餐廳的現場人員分機與轉接通話記錄 Email。若還有其他希望 AI 客服轉給同仁處理的情況，請在這六列下方自行新增。', ja:'下の「シナリオ」欄に、以下のシナリオを順番に1行ずつ入力してください。各行の処理方法は「担当者に転送」のままにし、部署で自分の店舗を選択して、現場スタッフの内線と転送通話記録メールを入力してください。ほかにスタッフへ転送したい場面がある場合は、この6行の下に行を追加してください。' },
   sugg_col_order:{ en:'Order', zh:'順序', ja:'順番' },
-  sugg_col_scenario:{ en:'Scenario to type', zh:'請輸入的情境', ja:'入力するシナリオ' },
+  sugg_col_scenario:{ en:'Scenario to Type', zh:'請輸入的情境', ja:'入力するシナリオ' },
   max_title:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
   max_desc:{ en:'Please send us the maximum number of guests one table can take at your outlet. It must match what TableCheck shows. We will configure it for you.', zh:'請提供貴餐廳每桌最多可容納的人數，需與 TableCheck 顯示的數字一致，我們會為您設定。', ja:'各店舗で1卓に着席できる最大人数をお知らせください。TableCheckの表示と一致している必要があります。設定はこちらで行います。' },
   max_agent_intro:{ en:'If a guest asks for more than that, the agent will say:', zh:'若客人要求的人數超過上限，AI 客服會這樣回覆：', ja:'お客様が上限を超える人数を希望された場合、AIエージェントは次のように案内します：' },
   max_agent_after:{ en:'Then the call goes to your staff. If your limit changes later, just tell us and we will update the agent.', zh:'之後通話會轉接給貴餐廳的同仁。若上限日後有變動，請告知我們，我們會更新 AI 客服設定。', ja:'その後、通話は店舗スタッフに転送されます。上限が変更になった場合はお知らせください。AIエージェントの設定を更新します。' },
   max_col_outlet:{ en:'Outlet', zh:'餐廳', ja:'店舗' },
-  max_col_value:{ en:'Max guests per table', zh:'每桌人數上限', ja:'1卓の最大人数' },
+  max_col_value:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
   max_ph:{ en:'e.g. 8', zh:'例：8', ja:'例：8' },
 };
 // 客人聽到的實際台詞，維持英文原文，不翻譯（三種介面語言都顯示同一句）。
@@ -725,7 +732,31 @@ function renderScenarios(){
 }
 
 /* ---------------- Welcome ---------------- */
+// MHR F&B：每個 outlet 一張歡迎詞卡片。沒存過的 outlet 顯示該 outlet 名稱的預設歡迎詞（只顯示、不寫進資料庫，
+// 跟單一歡迎詞「沒改過就不存」的行為一致）；匯出 Excel 用的也是畫面上顯示的這一份。
+function mhrWelcomeText(o){ return vv(state,'welcome:'+o.id) || defaultWelcome(o.name, uiLang); }
+function renderWelcomeOutlets(){
+  document.getElementById('tWelcomeOutletsNote').textContent = t('welcome_outlets_note');
+  const wrap = document.getElementById('welcomeOutletCards');
+  wrap.innerHTML = MHR_OUTLETS.map(o=>`
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ava-border);padding-bottom:10px;margin-bottom:14px;">
+        <h3 style="margin:0;border-bottom:none;padding-bottom:0;">${escapeHtml(o.name)}</h3>
+        <button type="button" class="btn small" data-restore="${o.id}">${t('restore_default_btn')}</button>
+      </div>
+      <textarea rows="4" data-vk="welcome:${o.id}" aria-label="${escapeAttr(o.name+' - '+t('welcome_title'))}" style="width:100%;box-sizing:border-box;border:1px solid var(--ava-border);border-radius:8px;padding:10px;font-size:var(--fs);font-family:inherit;">${escapeHtml(mhrWelcomeText(o))}</textarea>
+    </div>`).join('');
+  wrap.querySelectorAll('textarea[data-vk]').forEach(ta=>{
+    ta.oninput = ()=>{ state.variantValues[ta.dataset.vk] = ta.value; scheduleAutosave(); };
+  });
+  wrap.querySelectorAll('button[data-restore]').forEach(b=>{
+    b.onclick = ()=>{ state.variantValues['welcome:'+b.dataset.restore] = ''; renderWelcomeOutlets(); scheduleAutosave(); };
+  });
+}
 function renderWelcome(){
+  document.getElementById('cardWelcome').style.display = isMhrFb() ? 'none' : '';
+  document.getElementById('welcomeOutlets').style.display = isMhrFb() ? '' : 'none';
+  if(isMhrFb()) renderWelcomeOutlets();
   document.getElementById('welcomeTextarea').value = state.welcome || '';
   document.getElementById('cardInternalCall').style.display = showInternalCall() ? '' : 'none';
   document.querySelectorAll('input[name=intSpk]').forEach(r=>{ r.checked = (r.value === state.callSettings.speakerphone); });
@@ -929,7 +960,9 @@ document.getElementById('exportExcelBtn').onclick = function(){
     const md = matchedDept(r.dept);
     return { Scenario:r.name, Handling: handlingLabel(r.handling,'en'), Department: r.dept, Extension: md ? md.ext : r.ext, Email:r.email };
   })), 'Scenarios');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ 'Welcome Message': state.welcome }]), 'Welcome Message');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(isMhrFb()
+    ? MHR_OUTLETS.map(o=>({ Outlet:o.name, 'Welcome Message': mhrWelcomeText(o) }))
+    : [{ 'Welcome Message': state.welcome }]), 'Welcome Message');
   const cs = state.callSettings;
   const spkLabel = { supported:'Supported', unsupported:'Not supported', tbd:'To be confirmed' }[cs.speakerphone] || '';
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{
@@ -954,7 +987,7 @@ document.getElementById('exportExcelBtn').onclick = function(){
       return row;
     })), 'Checklist');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(MHR_OUTLETS.map(o=>({
-      Outlet:o.name, 'Max guests per table':vv(state,'max:'+o.id),
+      Outlet:o.name, 'Max Guests per Table':vv(state,'max:'+o.id),
     }))), 'Max Guests');
   }
   const filename = (PROJECT_NAME ? PROJECT_NAME.replace(/[^\w\-]+/g,'_') : 'ACA-basic-settings') + '_export.xlsx';
@@ -1126,7 +1159,7 @@ async function saveToSupabase(){
     const md = matchedDept(r.dept);
     return {project_id:PROJECT_ID, name:r.name, handling:r.handling, department_name:r.dept||'', ext: md ? md.ext : r.ext, email:r.email};
   }));
-  if(prev.welcome !== cur.welcome){
+  if(!isMhrFb() && prev.welcome !== cur.welcome){
     ops.push(sb.from('aca_welcome_messages').upsert({project_id:PROJECT_ID, welcome:cur.welcome}, {onConflict:'project_id'}).throwOnError());
   }
   // 2026-10-27：通話設定與歡迎詞同一列（aca_welcome_messages）；upsert 只帶這幾個欄位，

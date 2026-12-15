@@ -167,6 +167,12 @@
     有變動的那幾格（`saveToSupabase()` 比對 `variantValues`）。**這是刻意偏離「不開新表」原則的例外**：五個 outlet
     在不同瀏覽器填同一份表單，整包 jsonb 覆寫會互相蓋掉。Excel 匯出多 `Checklist`、`Max Guests` 兩張 sheet
     （只有 `mhr_fb` 才有）。
+  - **General Settings 的歡迎詞改成每個 outlet 一張卡片**（`welcomeOutlets`／`renderWelcomeOutlets()`，取代原本單一的
+    `cardWelcome`，其餘卡片不變）。存 `aca_variant_values` 的 `welcome:<outlet>`，**規格專案不再寫
+    `aca_welcome_messages.welcome`**（存檔邏輯有 `!isMhrFb()` 保護，舊欄位留著不動）。沒存過的 outlet 顯示以該 outlet
+    名稱產生的預設歡迎詞（只顯示不入庫，Restore Default 會把該格清成空字串）；Excel 的 `Welcome Message` sheet 規格專案
+    改成一個 outlet 一列。2026-12-15 把當時 MHR 專案舊的單一歡迎詞整段（五家混在一起）原樣搬到 `welcome:buffet`。
+  - 英文標題與欄名一律 Title Case（`Checklist by Outlet`、`Scenarios Submitted`…，介詞 by／per／to 小寫），比照其他表單。
   - 已知取捨：別的 outlet 的異動要重新整理才看得到（沒有 realtime）；規格專案如果沒有 `aca_transfer_scenarios`
     資料，seed 仍會塞 21 筆中文預設情境（沒改）。
 
