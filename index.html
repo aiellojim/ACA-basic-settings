@@ -544,7 +544,7 @@ const UI_STRINGS = {
   chk_col_screenshot:{ en:'Screenshot Sent to WhatsApp Group', zh:'已傳送截圖至 WhatsApp 群組', ja:'スクリーンショットをWhatsAppグループに送付済み' },
   chk_col_kms:{ en:'KMS Content Published (Go Live)', zh:'KMS 內容已發佈（Go Live）', ja:'KMSコンテンツ公開済み（Go Live）' },
   sugg_title:{ en:'Our Suggested Scenarios', zh:'建議的轉接情境', ja:'推奨シナリオ' },
-  sugg_note:{ en:'Enter these in the Scenarios table below, one per row, in order. Keep Handling as Transfer to human, select your outlet in Department, and fill in Extension and Transfer Record Email. Add any other situations as extra rows below the six.', zh:'請依序輸入下方場景表，一列一個。處理方式維持「轉接人工」、部門選您的餐廳，並填寫分機與轉接通話記錄 Email。其他需要轉給同仁的情況，請在這六列下方自行新增。', ja:'下のシナリオ表に順番に1行ずつ入力してください。処理方法は「担当者に転送」のまま、部署で自店舗を選び、内線と転送通話記録メールを入力します。ほかに転送したい場面は、この6行の下に追加してください。' },
+  sugg_note:{ en:'Enter these in the Scenarios table below, one per row, in order. Select your outlet in Department, and fill in Extension and Transfer Record Email. Add any other situations as extra rows below the six.', zh:'請依序輸入下方場景表，一列一個。部門選您的餐廳，並填寫分機與轉接通話記錄 Email。其他需要轉給同仁的情況，請在這六列下方自行新增。', ja:'下のシナリオ表に順番に1行ずつ入力してください。部署で自店舗を選び、内線と転送通話記録メールを入力します。ほかに転送したい場面は、この6行の下に追加してください。' },
   sugg_col_order:{ en:'Order', zh:'順序', ja:'順番' },
   sugg_col_scenario:{ en:'Scenario to Type', zh:'請輸入的情境', ja:'入力するシナリオ' },
   max_title:{ en:'Max Guests per Table', zh:'每桌人數上限', ja:'1卓の最大人数' },
@@ -681,17 +681,20 @@ function departmentDatalistHTML(){
     `</datalist>`;
 }
 function renderScenarios(){
+  // MHR F&B 規格（2026-12-17）：沒有「處理方式」欄，一律 Transfer to human（載入時會把舊的 auto_ticket 一併改掉），
+  // 所以也不會有 auto_ticket 造成部門／分機／Email 被鎖住的情況。
+  const showHandling = !isMhrFb();
   const rows = state.scenarios.map((r,i) => {
-    const dis = r.handling==='auto_ticket';
+    const dis = showHandling && r.handling==='auto_ticket';
     const md = matchedDept(r.dept);
     const extLocked = dis || !!md;
     const extValue = md ? md.ext : r.ext;
     return `
     <tr data-ri="${i}">
       <td><input type="text" data-k="name" value="${escapeAttr(r.name)}"></td>
-      <td><select data-k="handling">
+      ${showHandling ? `<td><select data-k="handling">
           ${HANDLING_OPTIONS.map(o=>`<option value="${o.v}" ${r.handling===o.v?'selected':''}>${o[uiLang]||o.en}</option>`).join('')}
-        </select></td>
+        </select></td>` : ''}
       <td><input type="text" data-k="dept" list="${DEPT_DATALIST_ID}" ${dis?'disabled':''} value="${escapeAttr(r.dept)}"></td>
       <td><input type="text" data-k="ext" ${extLocked?'disabled':''} value="${escapeAttr(extValue)}"></td>
       <td><input type="text" data-k="email" ${dis?'disabled':''} value="${escapeAttr(r.email)}"></td>
@@ -700,7 +703,7 @@ function renderScenarios(){
   }).join('');
   const wrap = document.getElementById('tbl-scenarios');
   wrap.innerHTML = `<table class="rep"><thead><tr>
-      <th>${t('col_scenario')}</th><th>${t('col_handling')}</th><th>${t('col_department')}</th><th>${t('col_ext')}</th><th>${t('col_email')}</th><th></th>
+      <th>${t('col_scenario')}</th>${showHandling ? `<th>${t('col_handling')}</th>` : ''}<th>${t('col_department')}</th><th>${t('col_ext')}</th><th>${t('col_email')}</th><th></th>
     </tr></thead><tbody>${rows}</tbody></table>
     <button type="button" class="btn small addrow" id="scen-add-btn"><span class="addrow-icon">+</span><span>${t('add_scen_btn')}</span></button>
     ${departmentDatalistHTML()}`;
@@ -1360,6 +1363,9 @@ async function loadFromSupabase(){
   (variantRes.data||[]).forEach(r=>{ if(r && r.key) state.variantValues[r.key] = String(r.value==null?'':r.value); });
 
   lastSynced = snapshot(state);
+  // MHR F&B 規格（2026-12-17）：處理方式一律 transfer_human，舊資料若是 auto_ticket 在這裡改掉。刻意放在快照之後：
+  // 這樣這個變更會被當成差異，下一次自動存檔就寫回資料庫（既有 MHR 專案已另外用 SQL 一次改完）。
+  if(isMhrFb()) state.scenarios.forEach(r=>{ if(r.handling!=='transfer_human') r.handling = 'transfer_human'; });
   // 沒有任何收件人時先給一列空白輸入框（拍完快照後才套用；空白列不會寫進資料庫，見 saveToSupabase）。
   if(!state.callLogEmails.length) state.callLogEmails = [{_id:uid(), email:''}];
   // 2026-09-15 bug fix（AVA UI settings 實測撞到同一個坑，見 aiello-forms-spec.md 第 4 節）：範例空白列
