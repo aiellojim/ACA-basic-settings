@@ -177,10 +177,10 @@
     名稱產生的預設歡迎詞（只顯示不入庫，Restore Default 會把該格清成空字串）；Excel 的 `Welcome Message` sheet 規格專案
     改成一個 outlet 一列。2026-12-15 把當時 MHR 專案舊的單一歡迎詞整段（五家混在一起）原樣搬到 `welcome:buffet`。
   - 英文標題與欄名一律 Title Case（`Checklist by Outlet`、`Scenarios Submitted`…，介詞 by／per／to 小寫），比照其他表單。
-  - **轉接情境表沒有「處理方式」欄**（2026-12-17，只限 `mhr_fb`）：`renderScenarios()` 的 `showHandling = !isMhrFb()`；新增列預設
+  - **轉接情境表的「處理方式」欄固定顯示純文字、不給選**（2026-12-17，只限 `mhr_fb`；英文顯示 `Transfer to Human`，中日文用 `HANDLING_OPTIONS` 的 `transfer_human` 文字）：`renderScenarios()` 的 `fixedHandling = isMhrFb()`；新增列預設
     `transfer_human`；載入時（`lastSynced` 快照*之後*）把非 `transfer_human` 的列改成 `transfer_human`，所以舊的 `auto_ticket` 會在下一次
     自動存檔時寫回資料庫；既有 MHR 專案當天另外用 SQL 一次改完（1 列）。因此規格專案不會再有 `auto_ticket` 把部門／分機／Email 鎖住的情況。
-    標準規格完全不變（欄位、`auto_ticket` 鎖定行為都在）。Excel 的 `Scenarios` sheet 仍有 Handling 欄（都是 Transfer to human）。
+    標準規格完全不變（下拉選單、`auto_ticket` 鎖定行為都在）。Excel 的 `Scenarios` sheet 一樣有 Handling 欄（都是 Transfer to human）。
   - 已知取捨：別的 outlet 的異動要重新整理才看得到（沒有 realtime）；規格專案如果沒有 `aca_transfer_scenarios`
     資料，seed 仍會塞 21 筆中文預設情境（沒改）。
 

@@ -91,6 +91,7 @@
   table.rep.chk tbody tr:hover td{background:#f8fafc;}
   table.rep.chk input[type=checkbox]{width:18px;min-width:0;height:18px;padding:0;accent-color:var(--ava-primary);cursor:pointer;vertical-align:middle;}
   table.rep.static td{padding:10px 8px;}
+  table.rep td.handling-fixed{white-space:nowrap;color:var(--ava-text);}
   table.rep.static td.ord{width:64px;color:var(--ava-text-light);}
   table.rep.maxg td.val{width:200px;}
   .agent-quote{margin:8px 0;padding:8px 12px;border-left:3px solid #14b8a6;background:#fff;border-radius:0 6px 6px 0;line-height:1.6;color:var(--ava-text);}
@@ -681,20 +682,21 @@ function departmentDatalistHTML(){
     `</datalist>`;
 }
 function renderScenarios(){
-  // MHR F&B 規格（2026-12-17）：沒有「處理方式」欄，一律 Transfer to human（載入時會把舊的 auto_ticket 一併改掉），
-  // 所以也不會有 auto_ticket 造成部門／分機／Email 被鎖住的情況。
-  const showHandling = !isMhrFb();
+  // MHR F&B 規格（2026-12-17）：「處理方式」欄保留，但固定顯示純文字 Transfer to Human、不給選（載入時會把舊的
+  // auto_ticket 一併改成 transfer_human），所以也不會有 auto_ticket 造成部門／分機／Email 被鎖住的情況。
+  const fixedHandling = isMhrFb();
+  const fixedHandlingText = uiLang==='en' ? 'Transfer to Human' : handlingLabel('transfer_human', uiLang);
   const rows = state.scenarios.map((r,i) => {
-    const dis = showHandling && r.handling==='auto_ticket';
+    const dis = !fixedHandling && r.handling==='auto_ticket';
     const md = matchedDept(r.dept);
     const extLocked = dis || !!md;
     const extValue = md ? md.ext : r.ext;
     return `
     <tr data-ri="${i}">
       <td><input type="text" data-k="name" value="${escapeAttr(r.name)}"></td>
-      ${showHandling ? `<td><select data-k="handling">
+      ${fixedHandling ? `<td class="handling-fixed">${escapeHtml(fixedHandlingText)}</td>` : `<td><select data-k="handling">
           ${HANDLING_OPTIONS.map(o=>`<option value="${o.v}" ${r.handling===o.v?'selected':''}>${o[uiLang]||o.en}</option>`).join('')}
-        </select></td>` : ''}
+        </select></td>`}
       <td><input type="text" data-k="dept" list="${DEPT_DATALIST_ID}" ${dis?'disabled':''} value="${escapeAttr(r.dept)}"></td>
       <td><input type="text" data-k="ext" ${extLocked?'disabled':''} value="${escapeAttr(extValue)}"></td>
       <td><input type="text" data-k="email" ${dis?'disabled':''} value="${escapeAttr(r.email)}"></td>
@@ -703,7 +705,7 @@ function renderScenarios(){
   }).join('');
   const wrap = document.getElementById('tbl-scenarios');
   wrap.innerHTML = `<table class="rep"><thead><tr>
-      <th>${t('col_scenario')}</th>${showHandling ? `<th>${t('col_handling')}</th>` : ''}<th>${t('col_department')}</th><th>${t('col_ext')}</th><th>${t('col_email')}</th><th></th>
+      <th>${t('col_scenario')}</th><th>${t('col_handling')}</th><th>${t('col_department')}</th><th>${t('col_ext')}</th><th>${t('col_email')}</th><th></th>
     </tr></thead><tbody>${rows}</tbody></table>
     <button type="button" class="btn small addrow" id="scen-add-btn"><span class="addrow-icon">+</span><span>${t('add_scen_btn')}</span></button>
     ${departmentDatalistHTML()}`;
