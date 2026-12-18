@@ -174,6 +174,16 @@
         </div>
       </div>
 
+      <!-- 規格專屬分頁：只有 aca_variant = xinglian 才會出現在側邊欄，見 NAV_ITEMS / renderVerify() -->
+      <div id="panel-verify" class="panel">
+        <h1 id="tVerifyTitle">Caller Verification</h1>
+        <p class="panel-sub" id="tVerifyDesc"></p>
+        <div class="card">
+          <h3 id="tVerifyCardTitle">Verification Rules</h3>
+          <div id="tbl-verify"></div>
+        </div>
+      </div>
+
       <div id="panel-welcome" class="panel">
         <h1 id="tWelcomeTitle">Welcome Message</h1>
         <p class="panel-sub" id="tWelcomeDesc">Shown as the AI agent's opening greeting for this organization.</p>
@@ -349,6 +359,9 @@ function defaultState(){
     // 2026-12-15：規格專屬欄位（MHR F&B 的 checklist 勾選、各 outlet 的 Max guests），存 aca_variant_values，
     // 一格一列：chk:<outlet>:<item> = '1'（空字串 = 未勾）、max:<outlet> = 數字字串。資料庫真實現況，沒有友善預設值。
     variantValues: {},
+    // 2026-12-18：興聯（xinglian）的「驗證來電者」規則，存 aca_verification_rules（可重複列表，diffRepeater 同步）。
+    // 資料庫真實現況，沒有友善預設列，所以可以直接進 lastSynced 快照。
+    verifyRules: [],
     unlocked: { faq:false },
   };
 }
@@ -389,6 +402,9 @@ function showInternalCall(){ return ACA_CALL_SCOPE==='internal' || ACA_CALL_SCOP
 // Max guests per table（最後）三塊。新增規格：dashboard ACA_VARIANTS 加一筆 + 這裡加代碼判斷。
 let ACA_VARIANT = '';
 function isMhrFb(){ return ACA_VARIANT==='mhr_fb'; }
+// xinglian（興聯科技，2026-12-18）：多一個「Caller Verification」分頁（排在 Transfer Scenarios 後面），記錄哪些情境要先連
+// OpenHub MCP 查顧客資料驗證來電者、查什麼；資料存 aca_verification_rules。其餘分頁都維持標準規格。
+function isXinglian(){ return ACA_VARIANT==='xinglian'; }
 const MHR_OUTLETS = [
   { id:'buffet',     name:'The Buffet' },
   { id:'earthember', name:'Earthember' },
@@ -465,6 +481,15 @@ const UI_STRINGS = {
   col_department:{ en:'Department', zh:'部門', ja:'部署' },
   col_email:{ en:'Transfer Record Email', zh:'轉接通話記錄 Email', ja:'転送通話記録メール' },
   add_scen_btn:{ en:'Add Row', zh:'新增列', ja:'行を追加' },
+  nav_verify:{ en:'Caller Verification', zh:'來電者身份驗證', ja:'発信者の本人確認' },
+  verify_title:{ en:'Caller Verification', zh:'來電者身份驗證', ja:'発信者の本人確認' },
+  verify_desc:{ en:"List the scenarios where the AI agent must first verify the caller's identity by looking up customer data through OpenHub MCP, and what it should look up in each.", zh:'請列出 AI 客服需先透過 OpenHub MCP 查詢顧客資料、驗證來電者身份的情境，以及每個情境要查詢的內容。', ja:'AIエージェントがOpenHub MCP経由で顧客情報を照会し、発信者の本人確認を行う必要があるシナリオと、それぞれで照会する内容を記入してください。' },
+  verify_card_title:{ en:'Verification Rules', zh:'驗證規則', ja:'確認ルール' },
+  col_verify_query:{ en:'What to Look Up', zh:'查詢內容', ja:'照会内容' },
+  col_verify_note:{ en:'Notes', zh:'備註', ja:'備考' },
+  verify_scen_ph:{ en:'e.g. Caller asks about their own booking', zh:'例：來電者查詢自己的訂單', ja:'例：発信者が自分の予約を照会する' },
+  verify_query_ph:{ en:'e.g. Customer record, order status', zh:'例：顧客資料、訂單狀態', ja:'例：顧客情報、注文状況' },
+  add_verify_btn:{ en:'Add Row', zh:'新增列', ja:'行を追加' },
   welcome_title:{ en:'Welcome Message', zh:'歡迎詞', ja:'ウェルカムメッセージ' },
   welcome_desc:{ en:"Shown as the AI agent's opening greeting for this organization.", zh:'作為 AI 客服接聽時的開場歡迎詞。', ja:'AIエージェントの応対開始時の挨拶として表示されます。' },
   restore_default_btn:{ en:'Restore Default', zh:'回復預設', ja:'デフォルトに戻す' },
@@ -746,6 +771,45 @@ function renderScenarios(){
   });
 }
 
+/* ---------------- Caller Verification (aca_variant = xinglian) ---------------- */
+// 三欄都是自由文字。情境欄用 datalist 提供「Transfer Scenarios 分頁已有的情境名稱」當建議，方便帶入，但不強制、
+// 也不是外鍵（比照轉接情境的部門欄）。驗證比對哪些欄位、失敗怎麼處理等規格還沒定，欄位先維持最少。
+const VERIFY_DATALIST_ID = 'aca-verify-scen-datalist';
+function verifyScenarioDatalistHTML(){
+  const names = [...new Set(state.scenarios.map(r=>String(r.name||'').trim()).filter(Boolean))];
+  return `<datalist id="${VERIFY_DATALIST_ID}">` + names.map(n=>`<option value="${escapeAttr(n)}">`).join('') + `</datalist>`;
+}
+function renderVerify(){
+  const rows = state.verifyRules.map((r,i) => `
+    <tr data-ri="${i}">
+      <td><input type="text" data-k="scenario" list="${VERIFY_DATALIST_ID}" placeholder="${escapeAttr(t('verify_scen_ph'))}" value="${escapeAttr(r.scenario)}"></td>
+      <td><input type="text" data-k="query" placeholder="${escapeAttr(t('verify_query_ph'))}" value="${escapeAttr(r.query)}"></td>
+      <td><input type="text" data-k="note" value="${escapeAttr(r.note)}"></td>
+      <td class="rm-cell"><button type="button" class="rm" data-ri="${i}" title="remove">${RM_ICON_SVG}</button></td>
+    </tr>`).join('');
+  const wrap = document.getElementById('tbl-verify');
+  wrap.innerHTML = `<table class="rep"><thead><tr>
+      <th>${t('col_scenario')}</th><th>${t('col_verify_query')}</th><th>${t('col_verify_note')}</th><th></th>
+    </tr></thead><tbody>${rows}</tbody></table>
+    <button type="button" class="btn small addrow" id="verify-add-btn"><span class="addrow-icon">+</span><span>${t('add_verify_btn')}</span></button>
+    ${verifyScenarioDatalistHTML()}`;
+  wrap.querySelector('#verify-add-btn').onclick = ()=>{
+    state.verifyRules.push({_id:uid(), scenario:'', query:'', note:''});
+    renderVerify(); scheduleAutosave();
+  };
+  wrap.querySelectorAll('input[data-k]').forEach(inp=>{
+    const ri = +inp.closest('tr').dataset.ri;
+    inp.oninput = ()=>{ state.verifyRules[ri][inp.dataset.k] = inp.value; scheduleAutosave(); };
+  });
+  wrap.querySelectorAll('.rm').forEach(b=>{
+    b.onclick = ()=>{
+      showGenericConfirm(t('delete_row_confirm'), ()=>{
+        state.verifyRules.splice(+b.dataset.ri,1); renderVerify(); scheduleAutosave();
+      });
+    };
+  });
+}
+
 /* ---------------- Welcome ---------------- */
 // MHR F&B：每個 outlet 一張歡迎詞卡片。沒存過的 outlet 顯示該 outlet 名稱的預設歡迎詞（只顯示、不寫進資料庫，
 // 跟單一歡迎詞「沒改過就不存」的行為一致）；匯出 Excel 用的也是畫面上顯示的這一份。
@@ -1005,6 +1069,11 @@ document.getElementById('exportExcelBtn').onclick = function(){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.kmsUsers.map(r=>({
     Email:r.email, UserID:r.username, 'Permission Level':r.kmsLevel,
   }))), 'KMS Users');
+  if(isXinglian()){
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.verifyRules.filter(r=>r.scenario||r.query||r.note).map(r=>({
+      Scenario:r.scenario, 'What to Look Up':r.query, Notes:r.note,
+    }))), 'Caller Verification');
+  }
   if(isMhrFb()){
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(MHR_OUTLETS.map(o=>{
       const row = { Outlet:o.name };
@@ -1029,6 +1098,7 @@ const NAV_ITEMS = [
   { id:'welcome', labelKey:'nav_welcome' },
   { id:'departments', labelKey:'nav_departments' },
   { id:'scenarios', labelKey:'nav_scenarios' },
+  { id:'verify', labelKey:'nav_verify', variant:'xinglian' }, // 規格專屬：緊接在轉接情境後面
   { id:'kms', labelKey:'nav_kms' },
   { id:'faq', labelKey:'nav_faq' },
   { id:'maxguests', labelKey:'nav_maxguests', variant:'mhr_fb' }, // 規格專屬：最後面
@@ -1058,6 +1128,7 @@ window.switchPanel = function(id, byUser){
 function renderActivePanel(){
   if(activePanel==='departments'){ renderBusyCard(); renderDepartments(); }
   else if(activePanel==='scenarios'){ renderSuggested(); renderScenarios(); }
+  else if(activePanel==='verify') renderVerify();
   else if(activePanel==='checklist') renderChecklist();
   else if(activePanel==='maxguests') renderMaxGuests();
   else if(activePanel==='welcome') renderWelcome();
@@ -1074,6 +1145,9 @@ function applyStaticText(){
   document.getElementById('tScenTitle').textContent = t('scen_title');
   document.getElementById('tScenDesc').textContent = t('scen_desc');
   document.getElementById('tScenCardTitle').textContent = t('scen_card_title');
+  document.getElementById('tVerifyTitle').textContent = t('verify_title');
+  document.getElementById('tVerifyDesc').textContent = t('verify_desc');
+  document.getElementById('tVerifyCardTitle').textContent = t('verify_card_title');
   document.getElementById('tWelcomeTitle').textContent = t('callans_title');
   document.getElementById('tWelcomeDesc').textContent = t('callans_desc');
   document.getElementById('tWelcomeCardTitle').textContent = t('welcome_title');
@@ -1211,6 +1285,10 @@ async function saveToSupabase(){
     ops.push(...diffRepeater(prev.kmsUsers, cur.kmsUsers, 'web_portal_users', r=>({project_id:PROJECT_ID, email:r.email, username:r.username, kms_level:r.kmsLevel, portal_level:r.portalLevel||'Level-1', is_admin:!!r.isAdmin})));
   }
   ops.push(...diffRepeater(prev.faqDocuments, cur.faqDocuments, 'aca_faq_documents', r=>({project_id:PROJECT_ID, name:r.name, url:r.url})));
+  // 2026-12-18：興聯的「驗證來電者」規則。只有 xinglian 規格才同步這張表（其他專案 verifyRules 一直是空陣列，本來就不會有差異）。
+  if(isXinglian()){
+    ops.push(...diffRepeater(prev.verifyRules, cur.verifyRules, 'aca_verification_rules', r=>({project_id:PROJECT_ID, scenario:r.scenario, query:r.query, note:r.note})));
+  }
   // 2026-12-15：規格專屬欄位（aca_variant_values）一格一列，只 upsert 有變動的那幾格。五個 outlet 會在不同
   // 瀏覽器各自填同一份表單，整包覆寫會讓後存檔的人把別人剛勾的項目蓋掉，所以不能存成單一 jsonb。
   const vKeys = new Set([...Object.keys(prev.variantValues||{}), ...Object.keys(cur.variantValues||{})]);
@@ -1327,6 +1405,19 @@ async function loadFromSupabase(){
     ACA_CALL_SCOPE = projRes.data.aca_call_scope || '';
     ACA_VARIANT = projRes.data.aca_variant || '';
   }
+  // 2026-12-18：只有 xinglian 規格才查 aca_verification_rules——先知道規格才查，所以放在第一輪 Promise.all 之後；
+  // 其他專案完全不碰這張表。放在任何 state 賦值之前，失敗時走跟上面一樣的連線錯誤路徑（state／lastSynced 都沒動）。
+  let verifyRes = null;
+  if(isXinglian()){
+    try{
+      verifyRes = await sb.from('aca_verification_rules').select('*').eq('project_id', PROJECT_ID).order('sort_order');
+      if(verifyRes.error) throw verifyRes.error;
+    }catch(e){
+      console.error('load aca_verification_rules failed', e);
+      markSaved('error'); showBanner('banner_connection_error');
+      isHydrating = false; return;
+    }
+  }
   renderBrandSub();
 
   const dbDepts = deptRes.data || [];
@@ -1360,6 +1451,8 @@ async function loadFromSupabase(){
   state.faqDocuments = dbFaq.map(r=>({ _id:r.id, name:r.name||'', url:r.url||'' }));
 
   state.callLogEmails = (Array.isArray(wRow.call_log_emails) ? wRow.call_log_emails : []).map(email=>({ _id:uid(), email:email||'' }));
+
+  state.verifyRules = ((verifyRes && verifyRes.data) || []).map(r=>({ _id:r.id, scenario:r.scenario||'', query:r.query||'', note:r.note||'' }));
 
   state.variantValues = {};
   (variantRes.data||[]).forEach(r=>{ if(r && r.key) state.variantValues[r.key] = String(r.value==null?'':r.value); });

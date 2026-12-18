@@ -184,6 +184,19 @@
   - 已知取捨：別的 outlet 的異動要重新整理才看得到（沒有 realtime）；規格專案如果沒有 `aca_transfer_scenarios`
     資料，seed 仍會塞 21 筆中文預設情境（沒改）。
 
+- **2026-12-18：規格變體 `xinglian`（興聯科技）——Caller Verification 分頁**。`isXinglian()`＝`ACA_VARIANT==='xinglian'`。
+  `NAV_ITEMS` 多一項 `{id:'verify', variant:'xinglian'}`（緊接在 `scenarios` 後面，與方案無關）、`panel-verify`、`renderVerify()`。
+  興聯的 ACA 在特定情境要先連 OpenHub MCP 查顧客資料驗證來電者，這個分頁記錄「哪些情境、查什麼」：一列三欄（情境／查詢內容／備註），
+  全是自由文字。資料存新表 `aca_verification_rules`，`state.verifyRules` ↔ `diffRepeater()`（比照 FAQ／轉接情境，無 PIN 鎖、刪除要確認）。
+  - 情境欄的 `<datalist>`（`VERIFY_DATALIST_ID`）帶出 Transfer Scenarios 已有的情境名稱當建議，不強制、不是外鍵。
+  - **只有 xinglian 才查／寫這張表**：`loadFromSupabase()` 在第一輪 `Promise.all` 讀到 `aca_variant` 之後才查（放在任何 state 賦值之前，
+    失敗走連線錯誤路徑）；`saveToSupabase()` 也用 `isXinglian()` 保護。其他專案 `verifyRules` 永遠是空陣列。
+  - 沒有「友善預設列」（資料庫真實現況），所以 `verifyRules` 直接進 `lastSynced` 快照，沒有第 4 節那個地雷。
+  - Excel 匯出多一張 `Caller Verification`（只有 xinglian，空白列略過）。三語 UI 字串在 `UI_STRINGS` 的 `nav_verify`／`verify_*`／`col_verify_*`／`add_verify_btn`。
+  - 欄位刻意最少：驗證比對哪些欄位、失敗怎麼處理等規格 12/28 的 OpenHub 規格討論後才定，之後加欄位只要 `alter table` ＋ 表格多一欄。
+  - 興聯的開單（寫入試算表或 alert email）沿用 Transfer Scenarios 的 `auto_ticket`，不在這個分頁；目的地是專案層級、實作方式未定，表單暫不收。
+  - 還原點 tag：`before-verify-tab-2026-12-18`。驗收：Chromium＋假資料庫 17 項（標準與 MHR 專案沒有這個分頁也不查這張表、新增／編輯／刪除／重新載入、Excel、三語）。
+
 ## 尚未完成的事（Jim 之後要做的）
 
 1. ~~在本機建立這個 repo~~ 已完成：`git init` + GitHub repo `aiellojim/ACA-basic-settings` + push。
